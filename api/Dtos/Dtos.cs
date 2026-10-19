@@ -13,3 +13,11 @@ public record UserPurchasesDto(
     string Name,
     List<PurchaseDto> Purchases
 );
+
+// Video 2: one row per user with the numbers for the dashboard.
+public record UserSummaryDto(
+    int Id,
+    string Name,
+    int PurchaseCount,
+    decimal TotalSpent
+);

@@ -42,4 +42,31 @@ app.MapGet("/api/users/purchases", async (AppDbContext db) =>
     return Results.Ok(users);
 });
 
+// Video 2: purchases and total spent per user.
+app.MapGet("/api/users/summary", async (AppDbContext db) =>
+{
+    if (db.Database.IsSqlite())
+    {
+        // Not in the video: SQLite can't SUM decimal columns in the database,
+        // so in SQLite mode the amounts are loaded and added up in C#.
+        var rows = await db.Users
+            .OrderBy(u => u.Id)
+            .Select(u => new { u.Id, u.Name, Amounts = u.Purchases.Select(p => p.Amount).ToList() })
+            .ToListAsync();
+
+        return Results.Ok(rows.Select(r => new UserSummaryDto(r.Id, r.Name, r.Amounts.Count, r.Amounts.Sum())));
+    }
+
+    var users = await db.Users
+        .OrderBy(u => u.Id) // not shown in the video: keeps the output order stable
+        .Select(u => new UserSummaryDto(
+            u.Id,
+            u.Name,
+            u.Purchases.Count(),
+            u.Purchases.Sum(p => p.Amount))) // EF Core: COALESCE(SUM(...), 0.0)
+        .ToListAsync();
+
+    return Results.Ok(users);
+});
+
 app.Run();

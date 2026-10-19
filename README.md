@@ -1,8 +1,11 @@
-# SQL JOINs → C# API → React Dashboard
+# SQL → C# API → React Dashboard
 
-Source code for the video **[Why Your SQL JOIN Loses Users (INNER vs LEFT JOIN → C# API → React)](https://youtu.be/1piP7GzHq9U)**.
+Source code for the series. One small dataset, followed through every layer:
 
-▶️ Watch it on YouTube: https://youtu.be/1piP7GzHq9U
+| Video | Topic | Code |
+|---|---|---|
+| 1 | [Why Your SQL JOIN Loses Users (INNER vs LEFT JOIN)](https://youtu.be/1piP7GzHq9U) | `sql/01–05`, `GET /api/users/purchases`, `PurchasesDashboard.jsx` |
+| 2 | [Your SQL COUNT Is Lying to You (GROUP BY + NULL Bug)](https://youtu.be/VIDEO-2) | `sql/06–08`, `GET /api/users/summary`, `CustomerSpending.jsx` |
 
 Users without purchases can silently disappear from your app. This repo follows one small dataset through every layer and keeps every user visible:
 
@@ -26,9 +29,9 @@ Sophia and Olivia have no purchases. They are the users to watch.
 ## Project structure
 
 ```
-sql/    SQL scripts: tables, data, INNER JOIN, LEFT JOIN, challenge solution
-api/    ASP.NET Core minimal API (.NET 10, EF Core): GET /api/users/purchases
-web/    React + Vite dashboard (PurchasesDashboard.jsx from the video)
+sql/    SQL scripts: tables, data, JOINs (video 1), GROUP BY / COUNT / HAVING (video 2)
+api/    ASP.NET Core minimal API (.NET 10, EF Core): GET /api/users/purchases, GET /api/users/summary
+web/    React + Vite: PurchasesDashboard.jsx (video 1), CustomerSpending.jsx (video 2)
 ```
 
 ## Run it
@@ -88,12 +91,33 @@ Run the scripts in `sql/` with SSMS, Azure Data Studio, or the VS Code `mssql` e
 | `02-seed-data.sql` | The demo data |
 | `03-inner-join.sql` | 4 rows: Sophia and Olivia are excluded |
 | `04-left-join.sql` | 6 rows: Sophia and Olivia appear with `NULL` |
-| `05-challenge-solution.sql` | ⚠ Spoiler: the challenge from the end of the video |
+| `05-challenge-solution.sql` | ⚠ Spoiler: the challenge from the end of video 1 |
+| `06-count-per-user.sql` | Video 2: the `COUNT(*)` bug (Sophia and Olivia get 1) and the fix with `COUNT(p.Id)` and `COALESCE` |
+| `07-where-vs-having.sql` | Video 2: `WHERE` filters rows, `HAVING` filters groups |
+| `08-challenge-one-purchase.sql` | ⚠ Spoiler: the challenge from the end of video 2 |
 
-## Challenge
+## Challenges
 
-**Find every user who has no purchases, using `LEFT JOIN` and `WHERE`.**
-Try it before opening `sql/05-challenge-solution.sql`.
+- **Video 1:** find every user who has no purchases, using `LEFT JOIN` and `WHERE`. Solution: `sql/05-challenge-solution.sql`.
+- **Video 2:** list the users who have exactly one purchase, using `LEFT JOIN`, `GROUP BY` and `HAVING`. Solution: `sql/08-challenge-one-purchase.sql`.
+
+## Video 2: the summary endpoint
+
+<http://localhost:5080/api/users/summary> returns one row per user:
+
+```json
+[
+  { "id": 1, "name": "Emma",   "purchaseCount": 1, "totalSpent": 24.99 },
+  { "id": 2, "name": "James",  "purchaseCount": 2, "totalSpent": 329.98 },
+  { "id": 3, "name": "Sophia", "purchaseCount": 0, "totalSpent": 0 },
+  { "id": 4, "name": "Liam",   "purchaseCount": 1, "totalSpent": 59.99 },
+  { "id": 5, "name": "Olivia", "purchaseCount": 0, "totalSpent": 0 }
+]
+```
+
+- EF Core translates `u.Purchases.Sum(p => p.Amount)` into `COALESCE(SUM(...), 0.0)`, so users without purchases get `0`, not `null`.
+- The API doesn't sort: `CustomerSpending.jsx` sorts the cards with `toSorted` and formats money with `Intl.NumberFormat`.
+- SQLite can't `SUM` decimal columns in the database, so in SQLite mode the endpoint adds the amounts up in C#. With SQL Server it runs as shown in the video.
 
 ## Notes
 
@@ -105,7 +129,10 @@ Try it before opening `sql/05-challenge-solution.sql`.
 
 ## 🇪🇸 En español
 
-Código del video sobre **SQL JOINs → API en C# → dashboard en React**. El video está en inglés, con subtítulos en español.
+Código de la serie **SQL → API en C# → dashboard en React**. Los videos están en inglés, con subtítulos en español.
+
+- **Video 1 (JOINs):** `sql/01–05`, `GET /api/users/purchases` y `PurchasesDashboard.jsx`.
+- **Video 2 (COUNT y GROUP BY):** `sql/06–08`, `GET /api/users/summary` y `CustomerSpending.jsx`.
 
 - **`sql/`**: tablas, datos, `INNER JOIN` (4 filas), `LEFT JOIN` (6 filas, con `NULL` para Sophia y Olivia) y la solución del reto.
 - **`api/`**: API mínima en ASP.NET Core con EF Core. Devuelve a cada usuario con su lista de compras; quien no tiene compras recibe `[]`.
@@ -115,7 +142,7 @@ Código del video sobre **SQL JOINs → API en C# → dashboard en React**. El v
 1. **API:** `cd api` y luego `dotnet run --Database:Provider=Sqlite`. No necesitas instalar SQL Server. También puedes usar `docker compose up -d` + `dotnet run`.
 2. **Dashboard:** `cd web`, `npm install` y `npm run dev`. Abre <http://localhost:5173>.
 
-**Reto:** encuentra a los usuarios sin compras con `LEFT JOIN` y `WHERE`. La solución está en `sql/05-challenge-solution.sql`.
+**Retos:** video 1, los usuarios sin compras (`sql/05-challenge-solution.sql`); video 2, los usuarios con exactamente una compra (`sql/08-challenge-one-purchase.sql`).
 
 ## License
 
