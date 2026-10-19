@@ -5,7 +5,7 @@ Source code for the series. One small dataset, followed through every layer:
 | Video | Topic | Code |
 |---|---|---|
 | 1 | [Why Your SQL JOIN Loses Users (INNER vs LEFT JOIN)](https://youtu.be/1piP7GzHq9U) | `sql/01–05`, `GET /api/users/purchases`, `PurchasesDashboard.jsx` |
-| 2 | [Your SQL COUNT Is Lying to You (GROUP BY + NULL Bug)](https://youtu.be/VIDEO-2) | `sql/06–08`, `GET /api/users/summary`, `CustomerSpending.jsx` |
+| 2 | [Your SQL COUNT Is Lying to You (GROUP BY + NULL Bug)](https://youtu.be/nW5tvN4XKIE) | `sql/06–08`, `GET /api/users/summary`, `CustomerSpending.jsx` |
 
 Users without purchases can silently disappear from your app. This repo follows one small dataset through every layer and keeps every user visible:
 
