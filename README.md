@@ -83,7 +83,7 @@ Vite forwards `/api` to the API on port 5080 (see `web/vite.config.js`).
 
 ### 3. Try the SQL
 
-Run the scripts in `sql/` with SSMS, Azure Data Studio, or the VS Code `mssql` extension, in order:
+Run the scripts in `sql/` with SSMS, Azure Data Studio, or the VS Code `mssql` extension (SQL Server), in order:
 
 | File | What it shows |
 |---|---|
@@ -118,6 +118,7 @@ Run the scripts in `sql/` with SSMS, Azure Data Studio, or the VS Code `mssql` e
 - EF Core translates `u.Purchases.Sum(p => p.Amount)` into `COALESCE(SUM(...), 0.0)`, so users without purchases get `0`, not `null`.
 - The API doesn't sort: `CustomerSpending.jsx` sorts the cards with `toSorted` and formats money with `Intl.NumberFormat`.
 - SQLite can't `SUM` decimal columns in the database, so in SQLite mode the endpoint adds the amounts up in C#. With SQL Server it runs as shown in the video.
+- Run the SQL scripts on SQL Server, not on the SQLite file the API creates: SQLite stores the amounts as text there, so `WHERE p.Amount > 100` in `07-where-vs-having.sql` would match every purchase.
 
 ## Notes
 
