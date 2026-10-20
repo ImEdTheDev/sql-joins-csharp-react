@@ -6,6 +6,7 @@ Source code for the series. One small dataset, followed through every layer:
 |---|---|---|
 | 1 | [Why Your SQL JOIN Loses Users (INNER vs LEFT JOIN)](https://youtu.be/1piP7GzHq9U) | `sql/01–05`, `GET /api/users/purchases`, `PurchasesDashboard.jsx` |
 | 2 | [Your SQL COUNT Is Lying to You (GROUP BY + NULL Bug)](https://youtu.be/nW5tvN4XKIE) | `sql/06–08`, `GET /api/users/summary`, `CustomerSpending.jsx` |
+| 3 | EF Core N+1: Your API Runs 6 SQL Queries Instead of 1 | `api/N1Endpoints.cs`, `api/Diagnostics/SqlQueryCounter.cs`, `RequestWaterfall.jsx` |
 
 Users without purchases can silently disappear from your app. This repo follows one small dataset through every layer and keeps every user visible:
 
@@ -30,8 +31,8 @@ Sophia and Olivia have no purchases. They are the users to watch.
 
 ```
 sql/    SQL scripts: tables, data, JOINs (video 1), GROUP BY / COUNT / HAVING (video 2)
-api/    ASP.NET Core minimal API (.NET 10, EF Core): GET /api/users/purchases, GET /api/users/summary
-web/    React + Vite: PurchasesDashboard.jsx (video 1), CustomerSpending.jsx (video 2)
+api/    ASP.NET Core minimal API (.NET 10, EF Core): GET /api/users/purchases, GET /api/users/summary, /api/n1/* (video 3)
+web/    React + Vite: PurchasesDashboard.jsx (video 1), CustomerSpending.jsx (video 2), RequestWaterfall.jsx (video 3)
 ```
 
 ## Run it
@@ -120,6 +121,42 @@ Run the scripts in `sql/` with SSMS, Azure Data Studio, or the VS Code `mssql` e
 - SQLite can't `SUM` decimal columns in the database, so in SQLite mode the endpoint adds the amounts up in C#. With SQL Server it runs as shown in the video.
 - Run the SQL scripts on SQL Server, not on the SQLite file the API creates: SQLite stores the amounts as text there, so `WHERE p.Amount > 100` in `07-where-vs-having.sql` would match every purchase.
 
+## Video 3: the N+1 problem
+
+Every API response has an `X-Sql-Queries` header with the number of SQL queries EF Core sent for that request (`api/Diagnostics/SqlQueryCounter.cs`, a `DbCommandInterceptor`). Try it:
+
+```bash
+curl -i http://localhost:5080/api/n1/loop      # X-Sql-Queries: 6
+curl -i http://localhost:5080/api/n1/include   # X-Sql-Queries: 1
+```
+
+| Endpoint | What it does | SQL queries |
+|---|---|---|
+| `GET /api/n1/loop` | ❌ Loads the users, then the purchases of each user in a `foreach` | 6 |
+| `GET /api/n1/include` | ✅ `Include(u => u.Purchases)`: one `LEFT JOIN` with full entities | 1 |
+| `GET /api/n1/select` | ✅ `Select` into DTOs: one `LEFT JOIN`, only the columns the DTOs need | 1 |
+| `GET /api/n1/tracking` | Entities in the change tracker: `Include` 9, `AsNoTracking` 0, `Select` 0 | 3 |
+| `GET /api/n1/count-loop` | ❌ `CountAsync` inside a `foreach` | 6 |
+| `GET /api/n1/count-select` | ✅ `u.Purchases.Count()` inside `Select`: one query with a `COUNT` subquery | 1 |
+
+- **See the SQL:** in development, ASP.NET Core already logs every command EF Core sends (`Microsoft.EntityFrameworkCore.Database.Command`). Outside ASP.NET Core, add `.LogTo(Console.WriteLine, LogLevel.Information)` to the `DbContext` options, as in the video. To see one query without running it, call `.ToQueryString()` on it.
+- **Lazy loading** (shown in the video) isn't enabled in this repo: it needs the `Microsoft.EntityFrameworkCore.Proxies` package, `.UseLazyLoadingProxies()` and `virtual` navigation properties. With it on, `/api/n1/loop` would run 6 queries even without the second query in the code.
+- **React:** `RequestWaterfall.jsx` is what *not* to do: one request for `GET /api/users`, then one per card to `GET /api/users/{id}/purchases`. Open the Network tab: 1 + 5 requests. The fix is `PurchasesDashboard.jsx`: one request to `/api/users/purchases`. In `npm run dev`, React's `StrictMode` runs every effect twice, so you'll see each request twice (the first one is cancelled); `npm run build` + `npm run preview` shows the real count.
+
+<details>
+<summary>⚠ Spoiler: the challenge from the end of video 3</summary>
+
+A `foreach` over 5 users with `SumAsync` inside runs **6 queries** (1 for the users + 1 per user). In one query:
+
+```csharp
+var totals = await db.Users
+    .Select(u => new { u.Name, Total = u.Purchases.Sum(p => p.Amount) })
+    .ToListAsync(); // SQL Server: a COALESCE(SUM(...), 0.0) subquery
+```
+
+(On SQLite, `Sum` over a `decimal` column can't run in the database; see the video 2 notes.)
+</details>
+
 ## Notes
 
 - Run the API and look at the log: EF Core translates the endpoint into `FROM "Users" ... LEFT JOIN "Purchases"`. Starting the query from `Users` is the C# version of the `LEFT JOIN` from the SQL part.
@@ -134,6 +171,7 @@ Código de la serie **SQL → API en C# → dashboard en React**. Los videos est
 
 - **Video 1 (JOINs):** `sql/01–05`, `GET /api/users/purchases` y `PurchasesDashboard.jsx`.
 - **Video 2 (COUNT y GROUP BY):** `sql/06–08`, `GET /api/users/summary` y `CustomerSpending.jsx`.
+- **Video 3 (el problema N+1 en EF Core):** `api/N1Endpoints.cs` (`/api/n1/loop` = 6 consultas, `/api/n1/include` y `/api/n1/select` = 1), el encabezado `X-Sql-Queries` en cada respuesta y `RequestWaterfall.jsx` (la cascada de peticiones en React).
 
 - **`sql/`**: tablas, datos, `INNER JOIN` (4 filas), `LEFT JOIN` (6 filas, con `NULL` para Sophia y Olivia) y la solución del reto.
 - **`api/`**: API mínima en ASP.NET Core con EF Core. Devuelve a cada usuario con su lista de compras; quien no tiene compras recibe `[]`.

@@ -1,13 +1,22 @@
 using Microsoft.EntityFrameworkCore;
+using PurchasesApi;
 using PurchasesApi.Data;
+using PurchasesApi.Diagnostics;
 using PurchasesApi.Dtos;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // The video uses SQL Server. Set "Database:Provider" to "Sqlite" to run without installing SQL Server.
 var provider = builder.Configuration["Database:Provider"] ?? "SqlServer";
-builder.Services.AddDbContext<AppDbContext>(options =>
+
+// Video 3: counts the SQL queries of each request (X-Sql-Queries header).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<SqlQueryCounter>();
+
+builder.Services.AddDbContext<AppDbContext>((services, options) =>
 {
+    options.AddInterceptors(services.GetRequiredService<SqlQueryCounter>());
+
     if (provider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase))
         options.UseSqlite(builder.Configuration.GetConnectionString("Sqlite"));
     else
@@ -15,6 +24,17 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 });
 
 var app = builder.Build();
+
+// Video 3: adds the number of SQL queries of the request to the response.
+app.Use(async (context, next) =>
+{
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Sql-Queries"] = SqlQueryCounter.Count(context).ToString();
+        return Task.CompletedTask;
+    });
+    await next();
+});
 
 // Creates the database with the demo data (5 users, 4 purchases) the first time it runs.
 using (var scope = app.Services.CreateScope())
@@ -68,5 +88,8 @@ app.MapGet("/api/users/summary", async (AppDbContext db) =>
 
     return Results.Ok(users);
 });
+
+// Video 3: the N+1 problem and its fixes (N1Endpoints.cs).
+app.MapN1Endpoints();
 
 app.Run();
