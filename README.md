@@ -6,7 +6,7 @@ Source code for the series. One small dataset, followed through every layer:
 |---|---|---|
 | 1 | [Why Your SQL JOIN Loses Users (INNER vs LEFT JOIN)](https://youtu.be/1piP7GzHq9U) | `sql/01–05`, `GET /api/users/purchases`, `PurchasesDashboard.jsx` |
 | 2 | [Your SQL COUNT Is Lying to You (GROUP BY + NULL Bug)](https://youtu.be/nW5tvN4XKIE) | `sql/06–08`, `GET /api/users/summary`, `CustomerSpending.jsx` |
-| 3 | EF Core N+1: Your API Runs 6 SQL Queries Instead of 1 | `api/N1Endpoints.cs`, `api/Diagnostics/SqlQueryCounter.cs`, `RequestWaterfall.jsx` |
+| 3 | N+1 Problem in EF Core: 6 SQL Queries Instead of 1 | `api/N1Endpoints.cs`, `api/Diagnostics/SqlQueryCounter.cs`, `RequestWaterfall.jsx` |
 
 Users without purchases can silently disappear from your app. This repo follows one small dataset through every layer and keeps every user visible:
 
