@@ -7,6 +7,7 @@ Source code for the series. One small dataset, followed through every layer:
 | 1 | [Why Your SQL JOIN Loses Users (INNER vs LEFT JOIN)](https://youtu.be/1piP7GzHq9U) | `sql/01–05`, `GET /api/users/purchases`, `PurchasesDashboard.jsx` |
 | 2 | [Your SQL COUNT Is Lying to You (GROUP BY + NULL Bug)](https://youtu.be/nW5tvN4XKIE) | `sql/06–08`, `GET /api/users/summary`, `CustomerSpending.jsx` |
 | 3 | N+1 Problem in EF Core: 6 SQL Queries Instead of 1 | `api/N1Endpoints.cs`, `api/Diagnostics/SqlQueryCounter.cs`, `RequestWaterfall.jsx` |
+| 4 | ASP.NET Core Web API Tutorial: 4 Errors Every Beginner Hits (EF Core + SQL Server) | `api/WebApiEndpoints.cs`, `UserDetail.jsx` |
 
 Users without purchases can silently disappear from your app. This repo follows one small dataset through every layer and keeps every user visible:
 
@@ -31,8 +32,8 @@ Sophia and Olivia have no purchases. They are the users to watch.
 
 ```
 sql/    SQL scripts: tables, data, JOINs (video 1), GROUP BY / COUNT / HAVING (video 2)
-api/    ASP.NET Core minimal API (.NET 10, EF Core): GET /api/users/purchases, GET /api/users/summary, /api/n1/* (video 3)
-web/    React + Vite: PurchasesDashboard.jsx (video 1), CustomerSpending.jsx (video 2), RequestWaterfall.jsx (video 3)
+api/    ASP.NET Core minimal API (.NET 10, EF Core): GET /api/users/purchases, GET /api/users/summary, /api/n1/* (video 3), GET /api/users/{id} (video 4)
+web/    React + Vite: PurchasesDashboard.jsx (video 1), CustomerSpending.jsx (video 2), RequestWaterfall.jsx (video 3), UserDetail.jsx (video 4)
 ```
 
 ## Run it
@@ -157,6 +158,22 @@ var totals = await db.Users
 (On SQLite, `Sum` over a `decimal` column can't run in the database; see the video 2 notes.)
 </details>
 
+## Video 4: four Web API errors every beginner hits
+
+`GET /api/users/{id}` returns one user with their purchases, or **404** (`api/WebApiEndpoints.cs`). The mistakes from the video are there too, so you can see them happen. Run the API in Development (`dotnet run` does) to read the full errors:
+
+| Endpoint | What you get |
+|---|---|
+| `GET /api/users/2` | ✅ 200 · James with Keyboard and Monitor (`Select` into DTOs) |
+| `GET /api/users/3` | ✅ 200 · Sophia with `[]` (she really has no purchases) |
+| `GET /api/users/99` | ✅ 404 |
+| `GET /api/v4/mistakes/find/2` | ❌ 200 · James with `"purchases": []` (`FindAsync` without `Include`) |
+| `GET /api/v4/mistakes/entity/2` | ❌ 500 · `A possible object cycle was detected` (`Include` + returning the entity) |
+| `GET /api/v4/mistakes/null/99` | ❌ 200 · `null` instead of 404 |
+
+- **Error 1** lives in `Program.cs`: comment out `AddDbContext` and every request fails with `Body was inferred but the method does not allow inferred body parameters`. ASP.NET Core can't find `db` among the registered services, so it assumes it comes from the request body.
+- **React:** `UserDetail.jsx` checks `res.status` before reading the JSON: 404 shows "User not found".
+
 ## Notes
 
 - Run the API and look at the log: EF Core translates the endpoint into `FROM "Users" ... LEFT JOIN "Purchases"`. Starting the query from `Users` is the C# version of the `LEFT JOIN` from the SQL part.
@@ -172,6 +189,7 @@ Código de la serie **SQL → API en C# → dashboard en React**. Los videos est
 - **Video 1 (JOINs):** `sql/01–05`, `GET /api/users/purchases` y `PurchasesDashboard.jsx`.
 - **Video 2 (COUNT y GROUP BY):** `sql/06–08`, `GET /api/users/summary` y `CustomerSpending.jsx`.
 - **Video 3 (el problema N+1 en EF Core):** `api/N1Endpoints.cs` (`/api/n1/loop` = 6 consultas, `/api/n1/include` y `/api/n1/select` = 1), el encabezado `X-Sql-Queries` en cada respuesta y `RequestWaterfall.jsx` (la cascada de peticiones en React).
+- **Video 4 (4 errores de Web API en ASP.NET Core):** `api/WebApiEndpoints.cs` (`GET /api/users/{id}` con 404, y los errores en `/api/v4/mistakes/*`) y `UserDetail.jsx`.
 
 - **`sql/`**: tablas, datos, `INNER JOIN` (4 filas), `LEFT JOIN` (6 filas, con `NULL` para Sophia y Olivia) y la solución del reto.
 - **`api/`**: API mínima en ASP.NET Core con EF Core. Devuelve a cada usuario con su lista de compras; quien no tiene compras recibe `[]`.

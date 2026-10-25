@@ -92,4 +92,7 @@ app.MapGet("/api/users/summary", async (AppDbContext db) =>
 // Video 3: the N+1 problem and its fixes (N1Endpoints.cs).
 app.MapN1Endpoints();
 
+// Video 4: the Web API errors every beginner hits (WebApiEndpoints.cs).
+app.MapWebApiEndpoints();
+
 app.Run();
