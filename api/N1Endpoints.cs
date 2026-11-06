@@ -93,11 +93,18 @@ public static class N1Endpoints
         app.MapGet("/api/users", async (AppDbContext db) =>
             await db.Users.OrderBy(u => u.Id).Select(u => new { u.Id, u.Name }).ToListAsync());
 
+        // Video 4 challenge: a user that doesn't exist is a 404; a user with no purchases is 200 with [].
         app.MapGet("/api/users/{id:int}/purchases", async (int id, AppDbContext db) =>
-            await db.Purchases
+        {
+            if (!await db.Users.AnyAsync(u => u.Id == id))
+                return Results.NotFound();
+
+            var purchases = await db.Purchases
                 .Where(p => p.UserId == id)
                 .OrderBy(p => p.Id)
                 .Select(p => new PurchaseDto(p.Id, p.Product, p.Amount))
-                .ToListAsync());
+                .ToListAsync();
+            return Results.Ok(purchases);
+        });
     }
 }
